@@ -79,6 +79,8 @@ if __name__ == "__main__":
     s = calistir()
     json.dump(s, open("cikti/duyarlilik.json", "w"), ensure_ascii=False, indent=1)
     print(json.dumps(s, ensure_ascii=False, indent=1))
+    from matplotlib.ticker import FuncFormatter
+    virgul = FuncFormatter(lambda v, _: f"{v:.2f}".rstrip("0").rstrip(".").replace(".", ","))
     fig, axs = plt.subplots(1, 2, figsize=(11, 4.2), dpi=150, sharey=False)
     for ax, kod in zip(axs, ("T2", "T3")):
         d = s[kod]; taban = d["taban"]; rows = d["parametreler"][::-1]
@@ -88,7 +90,7 @@ if __name__ == "__main__":
             ax.barh(i, hi - lo, left=lo, color="#1EBE9B" if kod == "T3" else "#E58C9F", height=0.55)
         ax.axvline(taban, color="#262626", lw=1, ls="--")
         ax.set_yticks(y, [r["parametre"] for r in rows], fontsize=8)
-        ax.set_xlabel("6 °C'ye kadar geçen süre (saat)")
-        ax.set_title(f"{TAS[kod].ad} · varsayılan {taban:.1f} sa", fontsize=9)
+        ax.set_xlabel("6 °C'ye kadar geçen süre (saat)"); ax.xaxis.set_major_formatter(virgul)
+        ax.set_title(f"{TAS[kod].ad} · varsayılan {taban:.1f} sa".replace(".", ","), fontsize=9)
         ax.spines[["top", "right"]].set_visible(False)
     plt.tight_layout(); plt.savefig("cikti/duyarlilik.png")

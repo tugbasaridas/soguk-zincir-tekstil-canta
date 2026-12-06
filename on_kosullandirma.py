@@ -56,7 +56,7 @@ if __name__ == "__main__":
     for k, (kod, c) in enumerate((("T2", "#E58C9F"), ("T3", "#1EBE9B"))):
         v = [r["esik_suresi_h"] or 8 for r in sonuc if r["tasarim"] == kod]
         b = ax.bar(x + (k - 0.5) * w, v, w, color=c, label=TAS[kod].ad)
-        ax.bar_label(b, fmt="%.1f", fontsize=8)
+        ax.bar_label(b, labels=[f"{x:.1f}".replace(".", ",") for x in v], fontsize=8)
     ax.set_xticks(x, [d[0].replace(" (", "\n(").replace(", ", "\n") for d in DURUMLAR], fontsize=8)
     ax.set_ylabel("6 °C'ye kadar geçen süre (saat)")
     ax.set_title("PCM ön koşullandırması · 1 kg PCM · ortam 30 °C", fontsize=10)
