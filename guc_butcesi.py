@@ -50,7 +50,7 @@ def senaryolar():
 if __name__ == "__main__":
     os.makedirs("cikti", exist_ok=True)
     o = senaryolar()
-    json.dump(o, open("cikti/guc_butcesi.json", "w"), ensure_ascii=False, indent=1)
+    json.dump(o, open("cikti/guc_butcesi.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for r in o:
         print(r)
     print("\nÖneri: D modu. 6 °C eşiğine yaklaşıldığında (ör. 5,5 °C) toplu gönderim beklenmeden "

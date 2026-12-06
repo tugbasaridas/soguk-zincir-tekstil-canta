@@ -72,6 +72,6 @@ def calistir():
 if __name__ == "__main__":
     os.makedirs("cikti", exist_ok=True)
     o = calistir()
-    json.dump(o, open("cikti/sensor_konumu.json", "w"), ensure_ascii=False, indent=1)
+    json.dump(o, open("cikti/sensor_konumu.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for r in o:
         print(r)

@@ -45,5 +45,5 @@ def calistir(adim=5):
 if __name__ == "__main__":
     os.makedirs("cikti", exist_ok=True)
     o = calistir()
-    json.dump(o, open("cikti/gecikme_testi.json", "w"), ensure_ascii=False, indent=1)
+    json.dump(o, open("cikti/gecikme_testi.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(o)

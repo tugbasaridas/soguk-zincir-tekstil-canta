@@ -43,7 +43,7 @@ ax.set_title("Ürün 6 °C'yi aşana kadar geçen süre")
 fig.colorbar(im, label="saat"); fig.tight_layout(); fig.savefig("cikti/esik_suresi_isi_haritasi.png")
 
 # 3) Tahmin hatası
-tr = json.load(open("cikti/tahmin_sonuclari.json"))
+tr = json.load(open("cikti/tahmin_sonuclari.json", encoding="utf-8"))
 ad = list(tr["sonuc"].keys()); mae = [tr["sonuc"][a]["MAE"] for a in ad]
 fig, ax = plt.subplots(figsize=(9, 4), dpi=150)
 ax.barh(ad[::-1], mae[::-1], color="#3A8FB7")
@@ -58,5 +58,5 @@ egri = {}
 for tas in TASARIMLAR:
     t, out = seriler[(tas.kisa, 1.0, 30.0)]
     egri[tas.kisa] = out[::12, 2].round(2).tolist()
-json.dump(dict(egri=egri, M=M.round(2).tolist(), etiket=etiket), open("cikti/sunum_verisi.json", "w"))
+json.dump(dict(egri=egri, M=M.round(2).tolist(), etiket=etiket), open("cikti/sunum_verisi.json", "w", encoding="utf-8"))
 print("tamam", M.max(), {k: max(v) for k, v in egri.items()})

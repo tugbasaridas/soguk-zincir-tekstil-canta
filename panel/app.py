@@ -253,4 +253,4 @@ def model_karsilastirma():
     yol = os.path.join(CIKTI, "tahmin_sonuclari.json")
     if not os.path.exists(yol):
         raise HTTPException(404, "Önce 'python tahmin.py' çalıştırın")
-    return json.load(open(yol))["modeller"]
+    return json.load(open(yol, encoding="utf-8"))["modeller"]

@@ -178,4 +178,4 @@ def esik_suresi(t, Tp, esik=ESIK):
     idx = np.argmax(Tp > esik)
     if Tp[idx] <= esik:
         return None  # süre boyunca aşılmadı
-    return t[idx] / 3600
+    return float(t[idx] / 3600)

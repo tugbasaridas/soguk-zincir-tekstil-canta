@@ -48,7 +48,7 @@ def calistir(pcm=1.0, ortam=30.0):
 if __name__ == "__main__":
     os.makedirs("cikti", exist_ok=True)
     sonuc = calistir()
-    json.dump(sonuc, open("cikti/on_kosullandirma.json", "w"), ensure_ascii=False, indent=1)
+    json.dump(sonuc, open("cikti/on_kosullandirma.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for r in sonuc:
         print(r)
     fig, ax = plt.subplots(figsize=(8, 4.2), dpi=150)

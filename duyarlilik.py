@@ -77,7 +77,7 @@ def calistir():
 if __name__ == "__main__":
     os.makedirs("cikti", exist_ok=True)
     s = calistir()
-    json.dump(s, open("cikti/duyarlilik.json", "w"), ensure_ascii=False, indent=1)
+    json.dump(s, open("cikti/duyarlilik.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(json.dumps(s, ensure_ascii=False, indent=1))
     from matplotlib.ticker import FuncFormatter
     virgul = FuncFormatter(lambda v, _: f"{v:.2f}".rstrip("0").rstrip(".").replace(".", ","))

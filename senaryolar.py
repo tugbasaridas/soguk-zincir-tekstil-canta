@@ -30,7 +30,7 @@ if __name__ == "__main__":
     import os
     os.makedirs("cikti", exist_ok=True)
     sonuc, _ = calistir()
-    with open("cikti/senaryo_sonuclari.csv", "w", newline="") as f:
+    with open("cikti/senaryo_sonuclari.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(sonuc[0].keys()))
         w.writeheader(); w.writerows(sonuc)
     for tas in TASARIMLAR:

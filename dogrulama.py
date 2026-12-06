@@ -91,7 +91,7 @@ def main():
               f" | model hava {r['model_hava']:5.2f} ürün {r['model_urun']:5.2f} ort {r['model_ort']:5.2f}")
     print(ozet)
     os.makedirs("cikti", exist_ok=True)
-    json.dump(dict(ozet=ozet, kosullar=sonuc), open("cikti/dogrulama_sonuclari.json", "w"),
+    json.dump(dict(ozet=ozet, kosullar=sonuc), open("cikti/dogrulama_sonuclari.json", "w", encoding="utf-8"),
               ensure_ascii=False, indent=1)
 
 
@@ -99,7 +99,7 @@ def grafik():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    d = json.load(open("cikti/dogrulama_sonuclari.json"))
+    d = json.load(open("cikti/dogrulama_sonuclari.json", encoding="utf-8"))
     k = d["kosullar"]
     fig, ax = plt.subplots(figsize=(9, 5.5), dpi=150)
     for i, r in enumerate(k):

@@ -286,4 +286,4 @@ if __name__ == "__main__":
                 sonuc[ad] = r
             print(f"{mad:30s} {ad:40s} MAE={r['MAE']:.3f} P95={r['P95']:.3f}")
     json.dump(dict(sonuc=sonuc, ornek=ornek, modeller=sonuc_model, eksik_veri=eksik_sonuc),
-              open("cikti/tahmin_sonuclari.json", "w"), ensure_ascii=False, indent=1)
+              open("cikti/tahmin_sonuclari.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
