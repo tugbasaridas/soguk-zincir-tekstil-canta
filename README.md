@@ -84,6 +84,11 @@ http://localhost:8000/?tab=canli&kayit=ornek&t=170
 ├── tahmin.py              # Sensör modeli, bozulmalar, 3 tahmin modeli, ayrık test
 ├── dogrulama.py           # Açık deney verisiyle model doğrulama
 ├── grafikler.py           # Rapor grafikleri (PNG)
+├── on_kosullandirma.py    # PCM ön koşullandırması / aşırı soğuma analizi
+├── duyarlilik.py          # Parametre belirsizliği: duyarlılık (tornado) analizi
+├── sensor_konumu.py       # Çanta içi kritik sensör konumu
+├── guc_butcesi.py         # ESP8266 + DS18B20 güç tüketimi ve batarya ömrü
+├── gecikme_testi.py       # Panelin yeni kayıttan sonra uyarı üretme süresi (≤ 5 sn)
 ├── calistir_hepsi.py      # Hepsini sırayla çalıştırır
 ├── ornek_kayit_uret.py    # CSV yükleme için örnek biçim dosyası üretir
 ├── ornek_kayit_formati.csv
@@ -106,7 +111,9 @@ Hepsi 30 × 20 × 25 cm; iç astara 0 / 0,5 / 1 kg PCM cebi dikilir.
 | **T2** · Elyaf dolgulu çok katmanlı | PU kaplı polyester oxford (1 mm) + silikonize elyaf dolgu (15 mm) + alüminize astar | ≈ 0,65 m²K/W |
 | **T3** · 3B aralıklı kumaş + dolgu | T2 + 3B aralıklı (spacer) kumaş (10 mm) | ≈ 0,87 m²K/W |
 
-Kumaş, yoğurt ve PCM parametreleri literatür aralıklarından seçilmiş **varsayımlardır**; `termal_model.py` dosyasının başındaki sabitlerden değiştirilebilir.
+Toplam ısıl direnç üç mekanizmadan hesaplanır: kumaş katmanlarında **iletim** (d/k), yüzeylerde ve astar arkasındaki 2 mm hava boşluğunda **taşınım**, aynı boşlukta **ışınım**. Alüminize astarın düşük yayıcılığı (ε ≈ 0,05) ışınım katsayısını 4,3'ten 0,26 W/m²K'ye düşürür; astar katmanının direnci bu sayede 0,061'den 0,082 m²K/W'ye çıkar (`yansitici_astar_R()`).
+
+Kumaş, yoğurt ve PCM parametreleri literatür aralıklarından seçilmiş **varsayımlardır** (aralıkların etkisi `duyarlilik.py` ile ölçülür); `termal_model.py` dosyasının başındaki sabitlerden değiştirilebilir.
 
 ## Ön çalışma sonuçları
 
@@ -114,7 +121,7 @@ Kumaş, yoğurt ve PCM parametreleri literatür aralıklarından seçilmiş **va
 
 ![Model doğrulama](docs/img/model_dogrulama.png)
 
-**30 °C ortam, 1 kg PCM:** Ürünün 6 °C’yi aşma süresi T1 2,1 sa · T2 3,3 sa · T3 4,9 sa. PCM’siz hiçbir tasarım 1 saatten fazla dayanmıyor.
+**30 °C ortam, 1 kg PCM:** Ürünün 6 °C’yi aşma süresi T1 2,1 sa · T2 3,3 sa · T3 5,0 sa. PCM’siz hiçbir tasarım 1 saatten fazla dayanmıyor.
 
 ![Ürün sıcaklığı](docs/img/urun_sicakligi_30C_1kgPCM.png)
 
@@ -158,9 +165,18 @@ Eğitim ve test **koşu bazında** ayrıdır: bir taşıma koşusunun hiçbir da
 | Durum | Nasıl üretiliyor? | Nasıl işleniyor? |
 |---|---|---|
 | Temiz | σ = 0,1 °C gürültü + 0,0625 °C çözünürlük (DS18B20, 12 bit) | — |
-| Ofset + sapma | +0,5 °C ofset, saatte +0,15 °C kayma | Yola çıkmadan 10 dk referans sensörle **regresyon kalibrasyonu**; kestirilen ofset çıkarılır |
-| Paket kaybı | %15, 3–15 dakikalık kesintiler halinde | **Doğrusal kestirim** ile doldurulur, `doldurulmus=True` bayrağıyla ayrı tutulur |
+| Ofset + sapma | +0,5 °C ofset, saatte +0,15 °C kayma | Yola çıkmadan 10 dk (10 sn'de bir, 60 okuma) referans sensörle **doğrusal regresyon kalibrasyonu** `ölçüm = a + b·referans`; düzeltme `(ölçüm − a)/b`. Eğim 1'den anlamlı farklı değilse (%99 güven) yalnızca ofset düzeltilir |
+| Paket kaybı | %15, 3–15 dakikalık kesintiler halinde | **Makine öğrenmesiyle kestirilir** (aşağıya bakın), `doldurulmus=True` bayrağıyla "tahmini" olarak ayrı tutulur |
 | Sapma + kayıp | İkisi birlikte | — |
+
+**Eksik veri kestirimi (ML):** Doğrusal kestirim boşluğun iki ucunu düz çizgiyle birleştirir. Ayrı bir gradyan artırma modeli (`doldur_ml`), boşluk uzunluğu, boşluktaki konum, boşluk öncesi/sonrası eğim ve ortam sıcaklığından bu çizginin hatasını öğrenir; kestirim = doğrusal + öğrenilen düzeltme. 120 ayrı eğitim koşusunda eğitildi, 27 test koşusundaki 1946 eksik dakikada sınandı:
+
+| Yöntem | Eksik dakikalarda MAE (gerçek iç havaya göre) |
+|---|---|
+| Doğrusal kestirim | 0,27 °C |
+| **ML kestirimi** | **0,18 °C** |
+
+Kestirilen dakikaların %100'ü "tahmini" bayrağı taşır.
 
 Modeller **yalnızca temiz veriyle** eğitilir; bozulmalar sadece testte uygulanır. Böylece “model hiç görmediği sensör hatalarına ne kadar dayanıklı?” sorusu ölçülür.
 
@@ -168,8 +184,8 @@ Modeller **yalnızca temiz veriyle** eğitilir; bozulmalar sadece testte uygulan
 
 | Model | scikit-learn | Ayarlar |
 |---|---|---|
-| Doğrusal regresyon | `make_pipeline(StandardScaler(), Ridge)` | `alpha=1.0` |
-| Rastgele orman | `RandomForestRegressor` | `n_estimators=150, min_samples_leaf=5` |
+| Doğrusal regresyon | 0,46 / 1,19 | 1,04 / 2,18 | 0,73 / 1,75 | 0,46 / 1,18 | 1,04 / 2,17 |
+| Rastgele orman | 0,15 / 0,43 | 0,98 / 1,67 | 0,57 / 1,23 | 0,16 / 0,44 | 0,99 / 1,67 |
 | Gradyan artırma | `HistGradientBoostingRegressor` | `max_iter=300, learning_rate=0.08` |
 | Naif (karşılaştırma) | — | “30 dk sonraki ürün sıcaklığı = şimdiki iç hava sıcaklığı” |
 
@@ -181,14 +197,14 @@ MAE: ortalama mutlak hata · P95: hataların %95’inin altında kaldığı değ
 |---|---|---|---|---|---|
 | Doğrusal regresyon | 0,46 / 1,19 | 1,04 / 2,18 | 0,72 / 1,73 | 0,46 / 1,19 | 1,04 / 2,19 |
 | Rastgele orman | 0,15 / 0,44 | 0,98 / 1,67 | 0,56 / 1,21 | 0,15 / 0,44 | 0,98 / 1,68 |
-| **Gradyan artırma** | **0,15 / 0,40** | **0,94 / 1,60** | **0,52 / 1,13** | **0,15 / 0,40** | **0,94 / 1,61** |
-| Naif | 1,55 | 2,63 | 2,14 | 1,55 | 2,63 |
+| **Gradyan artırma** | **0,15 / 0,40** | **0,94 / 1,60** | **0,56 / 1,19** | **0,15 / 0,40** | **0,95 / 1,61** |
+| Naif | 1,55 | 2,63 | 2,16 | 1,55 | 2,63 |
 
 **Yorum**
 - **Gradyan artırma** her durumda en iyi; panelde varsayılan model odur. Rastgele orman çok yakın ama dosyası çok daha büyük (~165 MB) ve eğitimi daha yavaş.
 - **Doğrusal regresyon** temiz veride 3 kat fazla hata yapıyor: PCM eridikçe oluşan sıcaklık platosu ve PCM bitince başlayan hızlı yükseliş doğrusal değil.
-- **Sensör sapması** üç modeli de bozuyor (0,15 → 0,94 °C). Sorun modelde değil veride; regresyon kalibrasyonu hatayı %44 azaltıyor, saatlik kayma ise kalıyor. Kalibrasyon bu yüzden elektrik-elektronik iş paketinin kritik adımı.
-- **%15 paket kaybı** doğrusal kestirimle neredeyse etkisiz (artış < 0,01 °C).
+- **Sensör sapması** üç modeli de bozuyor (0,15 → 0,94 °C). Sorun modelde değil veride; regresyon kalibrasyonu hatayı %40 azaltıyor (0,94 → 0,56 °C), saatlik kayma ise kalıyor. Kalibrasyon bu yüzden elektrik-elektronik iş paketinin kritik adımı.
+- **%15 paket kaybı**, eksik veriler ML ile kestirildiğinde tahmin hatasını neredeyse hiç artırmıyor (0,15 → 0,15 °C).
 - Panelde, ofsetli sensör uyarıyı çok erken veriyor (örnek senaryoda 1:33 yerine 2:39’da gelmesi gereken uyarı). Bu “erken uyarı” iyi görünse de **yanlış alarm** demektir.
 
 **Sınır:** Modeller sentetik veriyle eğitilip sentetik veriyle test edilmiştir; gerçek ölçümlerde başarı daha düşük olabilir. Termal modelin kendisi açık deney verisiyle doğrulanmıştır (yukarıda), ancak tahmin modelleri henüz gerçek bir taşıma kaydıyla sınanmamıştır. Panelin **CSV yükleme** özelliği bunun için hazırdır.
@@ -208,6 +224,86 @@ MODELLER = {
     "mlp": ("Yapay sinir ağı", lambda: make_pipeline(StandardScaler(), MLPRegressor(hidden_layer_sizes=(64, 32), max_iter=300))),
 }
 ```
+
+## Ek analizler
+
+Sunumda yöntem ya da risk tedbiri olarak geçen her analiz kodda ayrı bir dosyadır ve `calistir_hepsi.py` ile yeniden üretilir.
+
+### PCM ön koşullandırması ve aşırı soğuma (`on_kosullandirma.py`)
+
+PCM paketleri taşımadan önce 3 °C'de tamamen dondurulur (protokol). Aşırı soğuma (supercooling) ya da yetersiz soğutma yüzünden PCM'in bir kısmı sıvı kalırsa gizli ısının o kısmı kullanılamaz. 1 kg PCM, 30 °C ortam:
+
+| Başlangıç durumu | T2: 6 °C'ye kadar | T3: 6 °C'ye kadar |
+|---|---|---|
+| Protokol: 3 °C, tamamen katı | 3,7 sa | 4,9 sa |
+| %25 sıvı (kısmi donma) | 3,0 sa | 3,9 sa |
+| %50 sıvı (kısmi donma) | 2,1 sa | 2,9 sa |
+| %75 sıvı (aşırı soğuma) | 1,5 sa | 1,7 sa |
+| Tamamen sıvı (donmamış) | 0,6 sa | 0,8 sa |
+
+PCM'in yarısı sıvı kalırsa koruma süresi yaklaşık **%40** kısalır; tamamen sıvı PCM neredeyse PCM'siz çanta gibi davranır. Ön koşullandırma protokolünün önemi buradan gelir.
+
+![Ön koşullandırma](docs/img/on_kosullandirma.png)
+
+### Duyarlılık analizi (`duyarlilik.py`)
+
+Literatürden alınan değerler belirsiz olduğu için her parametre tek tek alt ve üst değerine çekildi (1 kg PCM, 30 °C):
+
+| Parametre | T3: 6 °C'ye kadar (alt → üst) |
+|---|---|
+| Kumaş/dolgu ısıl iletkenliği k (±%20) | 5,91 → 4,49 sa |
+| PCM gizli ısısı (150 – 210 kJ/kg) | 4,38 → 5,73 sa |
+| Katman kalınlıkları (±%20) | 4,40 → 5,71 sa |
+| Yüzey film direnci (0,13 – 0,21 m²K/W) | 4,55 → 5,18 sa |
+| Kapak açılma etkisi (4× – 8×) | 5,10 → 4,54 sa |
+| Astar yayıcılığı ε (0,03 – 0,20) | 4,89 → 4,84 sa |
+
+T3'ün süresi bu aralıkta **4,4–5,9 saat** arasında değişiyor (varsayılan 4,9 sa). En etkili parametreler kumaş ısıl iletkenliği, PCM gizli ısısı ve katman kalınlığı. Tüm değerlerde **T3 > T2 sıralaması korunuyor**: tasarım kararı parametre belirsizliğine dayanıklı.
+
+![Duyarlılık](docs/img/duyarlilik.png)
+
+### Sensör konumu (`sensor_konumu.py`)
+
+Farklı konumlardaki sensörün okuması, modeldeki hava / ürün / PCM sıcaklıklarının ağırlıklı karışımı olarak hesaplandı (ağırlıklar **varsayımdır**, prototipte ölçülmelidir). 27 senaryo ortalaması:
+
+| Konum | Ürünle korelasyon | Ürünle ortalama fark |
+|---|---|---|
+| Ürün kabı yanı | 0,998 | 0,80 °C |
+| PCM cebi yanı | 0,986 | 1,87 °C |
+| Orta hava (mevcut) | 0,981 | 2,66 °C |
+| Kapak altı (üst bölge) | 0,967 | 2,72 °C |
+
+En yüksek termal korelasyon **ürün kabının yanında**: sensör buraya yerleştirilmeli. Kapak altı en kötü konum; kapak açılmalarındaki sıçramalar yanlış alarm üretir.
+
+### Güç tüketimi (`guc_butcesi.py`)
+
+ESP8266 ve DS18B20 veri sayfası akımlarıyla, dakikada bir ölçüm, 2000 mAh batarya:
+
+| Çalışma modu | Ortalama akım | 8 saatlik sefer | Batarya ömrü |
+|---|---|---|---|
+| A · Wi-Fi sürekli bağlı (modem-sleep), her dk gönder | 16,44 mA | 131,5 mAh | ≈ 122 sa (15 sefer) |
+| B · Light-sleep ile bağlı kal, her dk gönder | 2,52 mA | 20,2 mAh | ≈ 792 sa (99 sefer) |
+| C · Deep-sleep, her dk uyan-bağlan-gönder | 3,56 mA | 28,5 mAh | ≈ 562 sa (70 sefer) |
+| D · Deep-sleep, her dk ölç, 10 dk'da bir toplu gönder | 0,56 mA | 4,5 mAh | ≈ 3568 sa (445 sefer) |
+
+Öneri: **D modu** (derin uyku, her dakika ölçüm, 10 dakikada bir toplu gönderim; eşiğe yaklaşınca hemen gönderim). Wi-Fi sürekli açık moda göre yaklaşık 29 kat az enerji harcar. Uyanma/bağlanma süresi ve akımı varsayımdır, prototipte ölçülmelidir.
+
+### Panel gecikmesi (`gecikme_testi.py`)
+
+Örnek kayıt dakika dakika panele gönderildi (60 istek, her seferinde kaydın tamamı baştan işlendi). Ortalama yanıt **31 ms**, en kötü **40 ms**; uyarıyı tetikleyen kayıt geldiğinde uyarı aynı yanıtta üretildi. Hedef (≤ 5 sn) sağlanıyor.
+
+## Sunumdaki hedefler ve sonuçlar
+
+| Genel hedef (sunum) | Sonuç | Kaynak |
+|---|---|---|
+| Termal model açık deney verisinde RMSE ≤ 1,5 °C | **1,14 °C** ✓ | `dogrulama.py` |
+| En iyi PCM'li tasarım, PCM'siz tasarıma göre koruma süresini en az 3 kat artırmalı | aynı tasarımda en az **5,0 kat** (T3, 30 °C: 0,6 → 5,0 sa) ✓ | `senaryolar.py` |
+| Ayrık testte 30 dk ileri tahmin MAE ≤ 0,5 °C | **0,15 °C** ✓ | `tahmin.py` |
+| Sapma düzeltmesi tahmin hatasını en az %40 azaltmalı | **%40** (0,94 → 0,56 °C) ✓ | `tahmin.py` |
+| %15 paket kaybında hata artışı ≤ 0,1 °C, kestirilenlerin %100'ü işaretli | artış **0,002 °C**, işaretli **%100** ✓ | `tahmin.py` |
+| Yeni kayıttan sonra ≤ 5 sn içinde eşik uyarısı | en kötü **0,040 sn** ✓ | `gecikme_testi.py` |
+
+Kalite göstergesi olarak her senaryoda ürünün **6 °C üstünde geçirdiği süre** ve **derece-saat** (°C·sa) de hesaplanır (`senaryo_sonuclari.csv`, `esik_ustu_h` ve `derece_saat` sütunları). Örneğin 30 °C'de T3 + 1 kg PCM ile ürün 8 saatin 3,0 saatini eşik üstünde geçirirken PCM'siz T1'de bu süre 7,7 saattir.
 
 ## Hazır kayıt (CSV) yükleme
 
@@ -239,7 +335,9 @@ Etkileşimli API belgesi: `http://localhost:8000/docs`
 
 - Bulgular **simülasyon koşullarıyla sınırlıdır**. Sentetik veriyle test edilen modeller gerçekte daha düşük başarı gösterebilir (Loisel vd., 2022).
 - Doğrulama verisi sert yalıtımlı bir kutudan, 0 °C’de eriyen PCM’den ve Tylose test ürününden gelir. Doğrulanan şey modelin fiziğidir; tekstil katman değerleri hâlâ literatür varsayımıdır.
-- Model tek noktalıdır: kutu içindeki sıcaklık dağılımını değil, ortalamayı tahmin eder.
+- Model tek noktalıdır: kutu içindeki sıcaklık dağılımını değil, ortalamayı tahmin eder. Sensör konumu analizi bu yüzden konum ağırlıklarına (varsayım) dayanır.
+- Güç analizi veri sayfası değerleri ve varsayılan uyanma süreleriyle yapılmış bir hesaptır; ölçüm değildir.
+- Aşırı soğuma, PCM'in başlangıçta kısmen sıvı olmasıyla temsil edilir; donma kinetiği modellenmez.
 - Kesin raf ömrü tayini ve standart uygunluk iddiası kapsam dışıdır.
 
 ## Kaynaklar

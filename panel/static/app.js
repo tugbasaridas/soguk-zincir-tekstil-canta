@@ -95,9 +95,9 @@ function events(t) {
   const R = RUN, ev = [{ m:0, c:C.blue, x: R.kaynak === 'kayit'
     ? `Hazır kayıt yüklendi · ${R.baslik} · ${R.tasarim_ad}, ${f(R.pcm)} kg PCM · ${R.model_ad}`
     : `Teslimat başladı · ${R.tasarim_ad}, ${f(R.pcm)} kg PCM, ortam ${f(R.ortam,0)} °C · ${R.model_ad}` }];
-  if (R.ozet.ofset_tahmini != null) ev.push({ m:0, c:C.blue, x:`Kalibrasyon: referans sensörle ofset +${f(R.ozet.ofset_tahmini,2)} °C bulundu ve düzeltildi` });
+  if (R.ozet.ofset_tahmini != null) ev.push({ m:0, c:C.blue, x:`Kalibrasyon: 10 dk referans ölçümle regresyon kuruldu, ofset +${f(R.ozet.ofset_tahmini,2)} °C bulundu ve düzeltildi` });
   let i = 0; const d = R.doldurulmus;
-  while (i <= t) { if (d[i]) { let j = i; while (j+1 < d.length && d[j+1]) j++; if (i <= t) ev.push({ m:i, c:C.rust, x:`${saatEt(i)}–${saatEt(j)} arası ${j-i+1} kayıt alınamadı; doğrusal doldurma, “tahmini” olarak işaretlendi` }); i = j+1; } else i++; }
+  while (i <= t) { if (d[i]) { let j = i; while (j+1 < d.length && d[j+1]) j++; if (i <= t) ev.push({ m:i, c:C.rust, x:`${saatEt(i)}–${saatEt(j)} arası ${j-i+1} kayıt alınamadı; ML ile kestirildi, “tahmini” olarak işaretlendi` }); i = j+1; } else i++; }
   const u = R.ozet.ilk_uyari_dk; if (u != null && u <= t) ev.push({ m:u, c:C.orange, x:`UYARI: 30 dk içinde ${f(R.esik,0)} °C eşiğine ulaşılması bekleniyor (tahmin ${f(R.tahmin[u],2)} °C)` });
   const g = R.ozet.gercek_asim_dk; if (g != null && g <= t) ev.push({ m:g, c:'#8E2F12', x:`Ürün ${f(R.esik,0)} °C eşiğini aştı (simülasyon referansı)` });
   return ev.sort((a,b) => b.m - a.m);

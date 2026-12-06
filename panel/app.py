@@ -45,6 +45,7 @@ def model_al(tur="gbr"):
             _MODEL[tur] = pickle.load(open(yol, "rb"))
         else:
             _MODEL[tur] = T.egit(tur)
+            os.makedirs(CIKTI, exist_ok=True)
             pickle.dump(_MODEL[tur], open(yol, "wb"))
     return _MODEL[tur]
 
@@ -57,6 +58,7 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 def _hazirla():
     # Varsayılan model açılışta hazırlanır; diğerleri ilk seçildiklerinde yüklenir/eğitilir.
     model_al("gbr")
+    T.eksik_model()      # eksik veri kestirim modeli (cikti/model_eksik.pkl)
 
 
 @app.get("/")
@@ -114,17 +116,20 @@ def paketle(kaynak, baslik, tasarim, pcm, mdl, s_hava, s_hava_d, eksik, s_ort, u
 def _kosu(tasarim, pcm, ortam, bozulma, mdl, seed):
     tas = TAS[tasarim]
     ad, bz = BOZULMALAR[bozulma]
-    ofset_tahmini = None
+    ofset_tahmini, kal = None, None
     if bz == "duzelt":
         rng = np.random.default_rng(seed + 1)
-        ofset_tahmini = T.kalibrasyon_ofseti(rng, 0.5)
-        bz = dict(ofset=0.5 - ofset_tahmini, sapma_h=0.15)
+        kal = T.kalibrasyon(rng, 0.5)                 # (a, b): ölçüm = a + b x referans
+        ofset_tahmini = kal[0] + (kal[1] - 1) * 4.0   # 4 °C'deki ofset (bilgi amaçlı)
+        bz = dict(ofset=0.5, sapma_h=0.15)
     rng = np.random.default_rng(seed)
     _, out = simule_et(tas.UA, pcm, ortam, rng=rng)
     out = out[::T.ORNEK]
     s_hava, eksik = T.sensor(out[:, 1], rng, **bz)
+    if kal is not None:
+        s_hava = T.kalibre_et(s_hava, *kal)
     s_ort, _ = T.sensor(out[:, 0], rng)
-    s_hava_d = T.doldur(s_hava, eksik)
+    s_hava_d = T.doldur_ml(s_hava, eksik, s_ort)
     X, rows = T.ozellik(s_hava_d, s_ort, tas.UA, pcm)
     p = model_al(mdl).predict(X)
     hedef = out[rows + T.UFUK, 2]
@@ -206,8 +211,8 @@ async def kayit(request: Request, tasarim: str = "T2", pcm: float = 1.0, model: 
     eksik = np.isnan(hava)
     if eksik.all() or np.isnan(ort).all():
         raise HTTPException(400, "İç hava ya da ortam sütununda hiç değer yok")
-    hava_d = T.doldur(np.nan_to_num(hava), eksik)
     ort_d = T.doldur(np.nan_to_num(ort), np.isnan(ort))
+    hava_d = T.doldur_ml(np.nan_to_num(hava), eksik, ort_d)
     tas = TAS[tasarim]
     X, rows = ozellik_tum(hava_d, ort_d, tas.UA, pcm)
     p = model_al(model).predict(X)

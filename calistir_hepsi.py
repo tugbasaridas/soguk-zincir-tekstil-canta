@@ -2,7 +2,9 @@
 
     python calistir_hepsi.py
 
-Sıra: 27 senaryo -> tahmin modelleri (3 model, ~30 sn) -> grafikler -> deneysel doğrulama.
+Sıra: 27 senaryo -> tahmin modelleri (3 model + eksik veri modeli) -> grafikler ->
+deneysel doğrulama -> ek analizler (ön koşullandırma, duyarlılık, sensör konumu,
+güç bütçesi, panel gecikme testi).
 """
 import runpy, sys, time
 
@@ -11,6 +13,11 @@ ADIMLAR = [
     ("tahmin.py", "Tahmin modelleri: eğitim + ayrık test + sensör bozulmaları"),
     ("grafikler.py", "Rapor grafikleri"),
     ("dogrulama.py", "Termal modelin açık deney verisiyle doğrulanması"),
+    ("on_kosullandirma.py", "PCM ön koşullandırması / aşırı soğuma etkisi"),
+    ("duyarlilik.py", "Parametre belirsizliği: duyarlılık analizi"),
+    ("sensor_konumu.py", "Çanta içi kritik sensör konumu"),
+    ("guc_butcesi.py", "ESP8266 + DS18B20 güç tüketimi ve batarya ömrü"),
+    ("gecikme_testi.py", "Panelin yeni kayıttan sonra uyarı üretme süresi"),
 ]
 
 for dosya, aciklama in ADIMLAR:
