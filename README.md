@@ -380,6 +380,8 @@ Alüminize dış yüzeyle T2 ve T3 için PCM ihtiyacı 1,5 kg sınırının alt�
 
 XIAO nRF52840 + 3 × TMP117 + SHT31, dakikada bir ölçüm, BLE: ortalama **28,1 µA** (hedef ≤ 110 µA). 1000 mAh pille teorik ömür ≈ 4,1 yıl. BLE reklam akımı tahminidir; Nordic güç profili aracıyla doğrulanmalıdır.
 
+**Veri akışı (hedef tasarım):** Mobil uygulama yoktur. Modül kaydı kendi belleğinde tutar (8 sa ≈ 7,7 kB); yolda kuryeyi çanta dış yüzündeki LED ve buzzer uyarır. Kayıt teslimattan sonra USB-C ile (depoda BLE ağ geçidi planlı) CSV olarak alınır ve panelin **Hazır kayıt / CSV yükle** özelliğiyle analiz edilir. Sistem konum ve kurye kimliği tutmaz. Güç bütçesindeki BLE satırları temkinli bırakılmıştır.
+
 ## Sunumdaki hedefler ve sonuçlar
 
 | Genel hedef (sunum) | Sonuç | Kaynak |

@@ -49,7 +49,9 @@ def senaryolar():
 
 # ---------------------------------------------------------------------------
 # Hedef donanım: Seeed XIAO nRF52840 + 3 x TMP117 + SHT31 + reed anahtar + buzzer
-# (sunumdaki "Kuryeye Uygun Sensör Modülü"). Dakikada bir ölçüm, BLE ile telefona aktarım.
+# (sunumdaki "Kuryeye Uygun Sensör Modülü"). Dakikada bir ölçüm, kayıt modül belleğinde;
+# teslimattan sonra USB-C ile aktarım (depoda BLE ağ geçidi planlı). Mobil uygulama yoktur.
+# BLE satırları temkinli bırakıldı: telefona sürekli bağlantı gerekmediği için gerçek akım daha düşük olabilir.
 # Kaynak: TI TMP117, Sensirion SHT3x, Nordic nRF52840 ve Seeed XIAO belgeleri.
 # BLE reklam ortalaması TAHMİNİDİR (Nordic güç profili aracıyla doğrulanmalı).
 # ---------------------------------------------------------------------------
