@@ -293,7 +293,7 @@ ESP8266 ve DS18B20 veri sayfası akımlarıyla, dakikada bir ölçüm, 2000 mAh 
 
 ### Panel gecikmesi (`gecikme_testi.py`)
 
-Örnek kayıt dakika dakika panele gönderildi (60 istek, her seferinde kaydın tamamı baştan işlendi). Ortalama yanıt **39 ms**, en kötü **55 ms**; uyarıyı tetikleyen kayıt geldiğinde uyarı aynı yanıtta üretildi. Hedef (≤ 5 sn) sağlanıyor.
+Örnek kayıt dakika dakika panele gönderildi (60 istek, her seferinde kaydın tamamı baştan işlendi). Yanıt süresi her istekte **0,1 sn'nin altında** (ölçüm makineye göre birkaç ms değişir; `cikti/gecikme_testi.json`); uyarıyı tetikleyen kayıt geldiğinde uyarı aynı yanıtta üretildi. Hedef (≤ 5 sn) sağlanıyor.
 
 ### Kurye için karar desteği (`karar_destegi.py`, panelde)
 
@@ -360,7 +360,7 @@ XIAO nRF52840 + 3 × TMP117 + SHT31, dakikada bir ölçüm, BLE: ortalama **28,1
 | Ayrık testte 30 dk ileri tahmin MAE ≤ 0,5 °C | **0,15 °C** ✓ | `tahmin.py` |
 | Sapma düzeltmesi tahmin hatasını en az %40 azaltmalı | **%40** (0,94 → 0,56 °C) ✓ | `tahmin.py` |
 | %15 paket kaybında hata artışı ≤ 0,1 °C, kestirilenlerin %100'ü işaretli | artış **0,002 °C**, işaretli **%100** ✓ | `tahmin.py` |
-| Yeni kayıttan sonra ≤ 5 sn içinde eşik uyarısı | en kötü **0,055 sn** ✓ | `gecikme_testi.py` |
+| Yeni kayıttan sonra ≤ 5 sn içinde eşik uyarısı | en kötü **< 0,1 sn** ✓ | `gecikme_testi.py` |
 | 30 °C, güneşte, 4 sa: ürün ≤ 6 °C, PCM ≤ 1,5 kg | alüminize yüzeyle T2 **1,34 kg**, T3 **0,97 kg** ✓ (el hesabı) | `el_hesabi.py` |
 | Hedef donanımda ortalama akım ≤ 110 µA | **28,1 µA** ✓ (veri sayfası hesabı, ölçülmedi) | `guc_butcesi.py` |
 
