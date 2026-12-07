@@ -142,6 +142,22 @@ def ozellik(s_hava, s_ort, UA, pcm):
     return np.array(X), np.array(rows)
 
 
+def ozellik_bastan(s_hava, s_ort, UA, pcm, n_son=None):
+    """Panel için: tahmini yolculuğun ilk dakikasından başlatır.
+    İlk 30 dakikada geçmiş (5, 15, 30 dk önceki) değerler henüz yoktur; bunların yerine
+    yola çıkmadan önceki depo ölçümü (kaydın ilk değeri) kullanılır. Çanta yola çıkmadan
+    önce depoda sabit sıcaklıkta beklediği için bu, gerçek geçmişe yakın bir varsayımdır.
+    Eğitim ve test (ozellik) değişmez; sunumdaki MAE tabloları ozellik() ile hesaplanır.
+    27 test koşusunda ilk 30 dakikanın MAE'si 0,33 °C, sonrası 0,15 °C."""
+    n_son = s_hava.size - UFUK if n_son is None else n_son
+    X = []
+    for i in range(0, n_son):
+        f = [s_hava[max(i - g, 0)] for g in GECIKMELER]
+        f += [s_hava[i] - s_hava[max(i - 15, 0)], s_ort[i], i / 60, UA, pcm]
+        X.append(f)
+    return np.array(X), np.arange(n_son)
+
+
 def kosu(UA, pcm, amb, seed, kalibre=None, doldurma="ml", **bozulma):
     """kalibre=(a, b): ölçüm = a + b x gerçek regresyonuyla düzeltme uygulanır."""
     rng = np.random.default_rng(seed)

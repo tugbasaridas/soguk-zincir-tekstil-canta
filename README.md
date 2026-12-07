@@ -310,6 +310,17 @@ f, yola çıkıştan beri duvardan giren ısının PCM'in gizli ısısına oran�
 
 **Histerezisli alarm.** Alarm tahmin 6,0 °C'ye ulaşınca açılır, 5,5 °C'nin altına inince kapanır. 27 test koşusunda alarm **43** yerine **18** kez açıldı; eşik çevresindeki aç-kapa titreşimi ortadan kalktı.
 
+**İki bildirim: erken uyarı ve eşik aşıldı.** Panel iki ayrı olay kaydeder:
+
+| Bildirim | Ne zaman | Neye göre |
+|---|---|---|
+| **Erken uyarı** | 30 dk sonrası tahmini 6 °C'ye ulaşınca | Tahmin modeli (+30 dk) |
+| **Eşik aşıldı** | Ürünün şimdiki sıcaklık kestirimi 6 °C'yi geçince | Modelin 30 dk önce bu an için yaptığı tahmin (sahada ürün ölçülmez) |
+
+Alarm açıldığında ürün kestirimi zaten eşiğin üzerindeyse kayıt "bekleniyor" yerine "ürün eşiğin üzerinde" yazar. Simülasyon modunda gerçek aşım anı ayrıca "simülasyon referansı" olarak gösterilir.
+
+**Tahmin ilk dakikadan başlar.** Model 5, 15 ve 30 dk önceki iç hava değerlerini kullandığı için ilk 30 dakikada geçmiş yoktur. Panel bu sürede geçmiş yerine yola çıkmadan önceki depo ölçümünü (kaydın ilk değeri) kullanır (`tahmin.ozellik_bastan`). Böylece PCM'siz çantalarda da erken uyarı ürün ısınmadan gelir: 27 senaryonun 27'sinde uyarı gerçek aşımdan önce (12–105 dk). İlk 30 dakikanın tahmin hatası 0,33 °C, sonrası 0,15 °C. "Eşik aşıldı" kestirimi gerçek aşım anından ortalama 13 dk sapar; PCM'siz çantalarda 4–17 dk geç kalır. Sunumdaki ML tabloları (`tahmin.py`) bu değişiklikten etkilenmez.
+
 **PCM ön soğutma kontrolü.** PCM paketindeki sensör, donmanın gerçekten olduğunu doğrular: aşırı soğumadan sonra donma başlayınca açığa çıkan gizli ısı sıcaklıkta kısa bir **sıçrama** yaratır. "Hazır" (yeşil LED) için hem bu sıçrama görülmeli hem de sıcaklık 15 dk boyunca erime noktasının 2 K altında kalmalı. 3 °C PCM, −8 °C dondurucu simülasyonunda:
 
 | Durum | Donma sıçraması | "Hazır" |
@@ -414,6 +425,7 @@ Etkileşimli API belgesi: `http://localhost:8000/docs`
 
 - Bulgular **simülasyon koşullarıyla sınırlıdır**. Sentetik veriyle test edilen modeller gerçekte daha düşük başarı gösterebilir (Loisel vd., 2022).
 - Doğrulama verisi sert yalıtımlı bir kutudan, 0 °C’de eriyen PCM’den ve Tylose test ürününden gelir. Doğrulanan şey modelin fiziğidir; tekstil katman değerleri hâlâ literatür varsayımıdır.
+- Panelde ilk 30 dakikanın tahmini, gerçek geçmiş yerine depo ölçümüne dayanır; bu sürede tahmin hatası daha yüksektir (0,33 °C).
 - Model tek noktalıdır: kutu içindeki sıcaklık dağılımını değil, ortalamayı tahmin eder. Sensör konumu analizi bu yüzden konum ağırlıklarına (varsayım) dayanır.
 - Güç analizi veri sayfası değerleri ve varsayılan uyanma süreleriyle yapılmış bir hesaptır; ölçüm değildir.
 - Aşırı soğuma, PCM'in başlangıçta kısmen sıvı olmasıyla temsil edilir; donma kinetiği modellenmez.

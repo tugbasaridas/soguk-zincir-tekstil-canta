@@ -79,13 +79,9 @@ def secenekler():
 
 
 def ozellik_tum(s_hava, s_ort, UA, pcm):
-    """Hazır kayıt için: kaydın sonuna kadar her dakika tahmin üret."""
-    X, rows = [], []
-    for i in range(30, s_hava.size):
-        f = [s_hava[i - g] for g in T.GECIKMELER]
-        f += [s_hava[i] - s_hava[i - 15], s_ort[i], i / 60, UA, pcm]
-        X.append(f); rows.append(i)
-    return np.array(X), np.array(rows)
+    """Hazır kayıt için: kaydın ilk dakikasından sonuna kadar her dakika tahmin üret
+    (ilk 30 dakikada geçmiş yerine depo ölçümü kullanılır, bkz. tahmin.ozellik_bastan)."""
+    return T.ozellik_bastan(s_hava, s_ort, UA, pcm, n_son=s_hava.size)
 
 
 def paketle(kaynak, baslik, tasarim, pcm, mdl, s_hava, s_hava_d, eksik, s_ort, urun, rows, p, t_max, ekstra):
@@ -97,6 +93,10 @@ def paketle(kaynak, baslik, tasarim, pcm, mdl, s_hava, s_hava_d, eksik, s_ort, u
     if urun is not None:
         gercek_asim = next((i for i in range(n) if urun[i] > ESIK), None)
     ilk_uyari = next((int(r) for r, v in zip(rows, p) if v >= ESIK), None)
+    # Ürünün şimdiki sıcaklığının kestirimi: modelin 30 dk önce bu an için yaptığı tahmin.
+    # "Eşik aşıldı" bildirimi buna göre verilir (sahada ürün ölçülmez).
+    kestirim = KD.urun_simdi(tahmin, T.UFUK)
+    esik_asim_kestirim = next((i for i, v in enumerate(kestirim) if v is not None and v >= ESIK), None)
     # Karar desteği: histerezisli alarm (6,0 aç / 5,5 kapa) ve kalan güvenli süre
     alarm = KD.alarm_histerezis(tahmin)
     alarm_ham = [v is not None and v >= ESIK for v in tahmin]
@@ -111,10 +111,12 @@ def paketle(kaynak, baslik, tasarim, pcm, mdl, s_hava, s_hava_d, eksik, s_ort, u
         doldurulmus=[bool(e) for e in eksik],
         urun_referans=None if urun is None else [round(float(v), 3) for v in urun],
         tahmin=tahmin,
+        urun_kestirim=[None if v is None else round(float(v), 3) for v in kestirim],
         alarm=alarm,
         kalan_dk=[None if not np.isfinite(v) else int(round(float(v))) for v in kalan],
         pcm_erime_orani=[round(float(v), 3) for v in f_erime],
         ozet=dict(alarm_acilma=KD.gecis_sayisi(alarm), alarm_acilma_histerezissiz=KD.gecis_sayisi(alarm_ham),gercek_asim_dk=gercek_asim, ilk_uyari_dk=ilk_uyari,
+                  esik_asim_kestirim_dk=esik_asim_kestirim,
                   erken_uyari_dk=None if (gercek_asim is None or ilk_uyari is None) else gercek_asim - ilk_uyari,
                   doldurulan=int(eksik.sum()), toplam=int(n), **ekstra),
     )
@@ -138,7 +140,7 @@ def _kosu(tasarim, pcm, ortam, bozulma, mdl, seed):
         s_hava = T.kalibre_et(s_hava, *kal)
     s_ort, _ = T.sensor(out[:, 0], rng)
     s_hava_d = T.doldur_ml(s_hava, eksik, s_ort)
-    X, rows = T.ozellik(s_hava_d, s_ort, tas.UA, pcm)
+    X, rows = T.ozellik_bastan(s_hava_d, s_ort, tas.UA, pcm)
     p = model_al(mdl).predict(X)
     hedef = out[rows + T.UFUK, 2]
     d = paketle("simulasyon", f"Simülasyon · ortam {ortam:g} °C · {ad}", tasarim, pcm, mdl,
