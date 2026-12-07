@@ -18,7 +18,8 @@ KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KOK)
 from termal_model import TASARIMLAR, ESIK, simule_et          # noqa: E402
 from senaryolar import calistir, PCM_LIST, ORTAM_LIST          # noqa: E402
-import tahmin as T                                              # noqa: E402
+import tahmin as T
+import karar_destegi as KD                                              # noqa: E402
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 CIKTI = os.path.join(KOK, "cikti")
@@ -96,6 +97,10 @@ def paketle(kaynak, baslik, tasarim, pcm, mdl, s_hava, s_hava_d, eksik, s_ort, u
     if urun is not None:
         gercek_asim = next((i for i in range(n) if urun[i] > ESIK), None)
     ilk_uyari = next((int(r) for r, v in zip(rows, p) if v >= ESIK), None)
+    # Karar desteği: histerezisli alarm (6,0 aç / 5,5 kapa) ve kalan güvenli süre
+    alarm = KD.alarm_histerezis(tahmin)
+    alarm_ham = [v is not None and v >= ESIK for v in tahmin]
+    kalan, f_erime = KD.kalan_birlesik(s_hava_d, s_ort, tahmin, TAS[tasarim].UA, pcm, T.UFUK)
     return dict(
         kaynak=kaynak, baslik=baslik, tasarim=tasarim, tasarim_ad=TAS[tasarim].ad, pcm=pcm,
         model=mdl, model_ad=T.MODELLER[mdl][0], esik=ESIK, ufuk_dk=T.UFUK, t_max=t_max,
@@ -106,7 +111,10 @@ def paketle(kaynak, baslik, tasarim, pcm, mdl, s_hava, s_hava_d, eksik, s_ort, u
         doldurulmus=[bool(e) for e in eksik],
         urun_referans=None if urun is None else [round(float(v), 3) for v in urun],
         tahmin=tahmin,
-        ozet=dict(gercek_asim_dk=gercek_asim, ilk_uyari_dk=ilk_uyari,
+        alarm=alarm,
+        kalan_dk=[None if not np.isfinite(v) else int(round(float(v))) for v in kalan],
+        pcm_erime_orani=[round(float(v), 3) for v in f_erime],
+        ozet=dict(alarm_acilma=KD.gecis_sayisi(alarm), alarm_acilma_histerezissiz=KD.gecis_sayisi(alarm_ham),gercek_asim_dk=gercek_asim, ilk_uyari_dk=ilk_uyari,
                   erken_uyari_dk=None if (gercek_asim is None or ilk_uyari is None) else gercek_asim - ilk_uyari,
                   doldurulan=int(eksik.sum()), toplam=int(n), **ekstra),
     )
@@ -137,8 +145,19 @@ def _kosu(tasarim, pcm, ortam, bozulma, mdl, seed):
                 s_hava, s_hava_d, eksik, s_ort, out[:, 2], rows, p, out.shape[0] - 1 - T.UFUK,
                 dict(mae=round(float(np.mean(np.abs(p - hedef))), 3),
                      ofset_tahmini=None if ofset_tahmini is None else round(ofset_tahmini, 3)))
-    d.update(ortam=ortam, bozulma=bozulma, bozulma_ad=ad)
+    d.update(ortam=ortam, bozulma=bozulma, bozulma_ad=ad, hazirlik=_hazirlik(pcm))
     return d
+
+
+@lru_cache(maxsize=4)
+def _hazirlik(pcm):
+    """Yola çıkmadan önceki ön soğutma kaydı (simülasyon): PCM donması doğrulandı mı?"""
+    if pcm <= 0:
+        return None
+    Tp = KD.on_sogutma_simule()
+    durum, sicrama = KD.on_sogutma_durumu(Tp)
+    hazir = durum.index("hazır") if "hazır" in durum else None
+    return dict(durum=durum[-1], sicrama_dk=sicrama, hazir_dk=hazir, T_son=round(float(Tp[-1]), 2))
 
 
 @app.get("/api/kosu")

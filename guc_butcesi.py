@@ -47,10 +47,39 @@ def senaryolar():
     return out
 
 
+# ---------------------------------------------------------------------------
+# Hedef donanım: Seeed XIAO nRF52840 + 3 x TMP117 + SHT31 + reed anahtar + buzzer
+# (sunumdaki "Kuryeye Uygun Sensör Modülü"). Dakikada bir ölçüm, BLE ile telefona aktarım.
+# Kaynak: TI TMP117, Sensirion SHT3x, Nordic nRF52840 ve Seeed XIAO belgeleri.
+# BLE reklam ortalaması TAHMİNİDİR (Nordic güç profili aracıyla doğrulanmalı).
+# ---------------------------------------------------------------------------
+HEDEF = [  # (bileşen, ortalama akım µA, açıklama)
+    ("XIAO nRF52840 kart uyku (RTC açık)", 5.0, "5 µA sürekli"),
+    ("BLE reklam, 1 s aralık (tahmini)", 15.0, "ortalama"),
+    ("BLE veri aktarımı", 6400 * 0.050 / 60, "6,4 mA x 50 ms / dk"),
+    ("MCU ölçüm ve işlem", 3000 * 0.020 / 60, "3 mA x 20 ms / dk"),
+    ("SHT31 ölçüm + bekleme", 800 * 0.015 / 60 + 0.2, "800 µA x 15 ms / dk + 0,2 µA"),
+    ("3 x TMP117 tek ölçüm + kapalı", 3 * (135 * 0.0155 / 60 + 0.15), "135 µA x 15,5 ms / dk + 0,15 µA, x3"),
+    ("Reed anahtar ve çekme direnci", 0.3, "tahmini"),
+    ("Buzzer, ihlalde 2 s/gün", 20000 * 2 / 86400, "20 mA x 2 s / gün"),
+]
+HEDEF_PIL_mAh, HEDEF_SINIR_uA = 1000.0, 110.0
+
+
+def hedef_donanim():
+    toplam = sum(a for _, a, _ in HEDEF)
+    return dict(kalemler=[dict(bilesen=b, ort_uA=round(a, 2), aciklama=c) for b, a, c in HEDEF],
+                toplam_uA=round(toplam, 1), hedef_uA=HEDEF_SINIR_uA, hedef_saglandi=toplam <= HEDEF_SINIR_uA,
+                teorik_omur_yil=round(HEDEF_PIL_mAh * 1000 / toplam / 8760, 1))
+
+
 if __name__ == "__main__":
     os.makedirs("cikti", exist_ok=True)
     o = senaryolar()
     json.dump(o, open("cikti/guc_butcesi.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    h = hedef_donanim()
+    json.dump(h, open("cikti/guc_hedef_donanim.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print("Hedef donanım:", h["toplam_uA"], "µA, teorik ömür", h["teorik_omur_yil"], "yıl")
     for r in o:
         print(r)
     print("\nÖneri: D modu. 6 °C eşiğine yaklaşıldığında (ör. 5,5 °C) toplu gönderim beklenmeden "

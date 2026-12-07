@@ -9,7 +9,7 @@ import numpy as np
 
 # Çanta geometrisi: 30 x 20 x 25 cm
 ALAN = 2 * (0.30 * 0.20 + 0.30 * 0.25 + 0.20 * 0.25)  # m2
-R_YUZEY = 0.17  # iç + dış yüzey film direnci (taşınım + ışınım birleşik), m2K/W
+R_YUZEY = 0.17  # iç + dış yüzey direnci, ISO 6946: Rsi 0,13 + Rse 0,04 (taşınım + ışınım birleşik), m2K/W
 
 # Isı transferi mekanizmaları (her tasarımın toplam ısıl direnci R bunlardan hesaplanır):
 #  - İletim   : her kumaş katmanı için d / k  (k: literatürde ISO 11092 / ASTM C518 tipi

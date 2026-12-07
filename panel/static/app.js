@@ -95,10 +95,16 @@ function events(t) {
   const R = RUN, ev = [{ m:0, c:C.blue, x: R.kaynak === 'kayit'
     ? `Hazır kayıt yüklendi · ${R.baslik} · ${R.tasarim_ad}, ${f(R.pcm)} kg PCM · ${R.model_ad}`
     : `Teslimat başladı · ${R.tasarim_ad}, ${f(R.pcm)} kg PCM, ortam ${f(R.ortam,0)} °C · ${R.model_ad}` }];
+  if (R.hazirlik) ev.push({ m:0, c:R.hazirlik.durum==='hazır'?C.blue:C.orange, x: R.hazirlik.durum==='hazır'
+      ? `Ön soğutma: PCM donması doğrulandı (donma sıçraması ${hm(R.hazirlik.sicrama_dk)}, hazır ${hm(R.hazirlik.hazir_dk)}) · yeşil LED`
+      : 'Ön soğutma: PCM donması doğrulanamadı · kırmızı LED, teslimat kaydına işlendi' });
   if (R.ozet.ofset_tahmini != null) ev.push({ m:0, c:C.blue, x:`Kalibrasyon: 10 dk referans ölçümle regresyon kuruldu, ofset +${f(R.ozet.ofset_tahmini,2)} °C bulundu ve düzeltildi` });
   let i = 0; const d = R.doldurulmus;
   while (i <= t) { if (d[i]) { let j = i; while (j+1 < d.length && d[j+1]) j++; if (i <= t) ev.push({ m:i, c:C.rust, x:`${saatEt(i)}–${saatEt(j)} arası ${j-i+1} kayıt alınamadı; ML ile kestirildi, “tahmini” olarak işaretlendi` }); i = j+1; } else i++; }
-  const u = R.ozet.ilk_uyari_dk; if (u != null && u <= t) ev.push({ m:u, c:C.orange, x:`UYARI: 30 dk içinde ${f(R.esik,0)} °C eşiğine ulaşılması bekleniyor (tahmin ${f(R.tahmin[u],2)} °C)` });
+  for (let k = 1; k <= t && k < R.alarm.length; k++) {
+    if (R.alarm[k] && !R.alarm[k-1]) ev.push({ m:k, c:C.orange, x:`ALARM AÇILDI: 30 dk içinde ${f(R.esik,0)} °C eşiğine ulaşılması bekleniyor (tahmin ${f(R.tahmin[k],2)} °C)` });
+    if (!R.alarm[k] && R.alarm[k-1]) ev.push({ m:k, c:C.blue, x:`Alarm kapandı: tahmin 5,5 °C altına indi (histerezis)` });
+  }
   const g = R.ozet.gercek_asim_dk; if (g != null && g <= t) ev.push({ m:g, c:'#8E2F12', x:`Ürün ${f(R.esik,0)} °C eşiğini aştı (simülasyon referansı)` });
   return ev.sort((a,b) => b.m - a.m);
 }
@@ -112,11 +118,14 @@ function drawLive() {
   $('k-ortam').textContent = `${f(R.ortam_sensor[t],1)} °C`;
   $('k-tahmin').textContent = `${f(tah,2)} °C`;
   $('k-tahmin-s').textContent = tah == null ? '' : `${saatEt(t+R.ufuk_dk)} için · eşiğe ${tah >= E ? 'ulaşıyor' : f(E - tah,2) + ' °C pay'}`;
+  const kl = R.kalan_dk[t];
+  $('k-kalan').textContent = (kl == null || kl >= 1440) ? '> 24 sa' : hm(kl);
+  $('k-kalan-s').textContent = R.pcm > 0 ? `PCM erimiş: %${Math.round(100*R.pcm_erime_orani[t])}` : 'PCM yok';
   const nd = R.doldurulmus.slice(0, t+1).filter(Boolean).length;
   $('k-dolu').textContent = `${nd} / ${t+1}`;
   const b = $('banner');
   if (R.urun_referans && R.urun_referans[t] > E) { b.className = 'banner bad'; b.textContent = `Eşik aşıldı: ürün ${f(E,0)} °C’nin üzerinde`; }
-  else if (tah != null && tah >= E) { b.className = 'banner warn'; b.textContent = `Uyarı: 30 dk içinde ${f(E,0)} °C eşiğine ulaşılması bekleniyor · tahmin ${f(tah,2)} °C`; }
+  else if (R.alarm[t]) { b.className = 'banner warn'; b.textContent = `Uyarı: 30 dk içinde ${f(E,0)} °C eşiğine ulaşılması bekleniyor · tahmin ${f(tah,2)} °C`; }
   else { b.className = 'banner ok'; b.textContent = `Durum normal · 30 dk sonrası tahmin ${f(tah,2)} °C, eşik ${f(E,0)} °C`; }
   $('ch-sub').textContent = `${R.kaynak === 'kayit' ? 'Hazır kayıt: ' + R.baslik : R.bozulma_ad} · ${R.model_ad}`;
 

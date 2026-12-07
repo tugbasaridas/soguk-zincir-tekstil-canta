@@ -89,6 +89,9 @@ http://localhost:8000/?tab=canli&kayit=ornek&t=170
 ├── sensor_konumu.py       # Çanta içi kritik sensör konumu
 ├── guc_butcesi.py         # ESP8266 + DS18B20 güç tüketimi ve batarya ömrü
 ├── gecikme_testi.py       # Panelin yeni kayıttan sonra uyarı üretme süresi (≤ 5 sn)
+├── pcm_erime.py           # PCM erime sıcaklığı: 5 °C ile 3 °C karşılaştırması
+├── karar_destegi.py       # Kalan güvenli süre, histerezisli alarm, PCM ön soğutma kontrolü
+├── el_hesabi.py           # Bağımsız el hesabı, güneş etkisi, U değerleri
 ├── calistir_hepsi.py      # Hepsini sırayla çalıştırır
 ├── ornek_kayit_uret.py    # CSV yükleme için örnek biçim dosyası üretir
 ├── ornek_kayit_formati.csv
@@ -111,7 +114,7 @@ Hepsi 30 × 20 × 25 cm; iç astara 0 / 0,5 / 1 kg PCM cebi dikilir.
 | **T2** · Elyaf dolgulu çok katmanlı | PU kaplı polyester oxford (1 mm) + silikonize elyaf dolgu (15 mm) + alüminize astar | ≈ 0,65 m²K/W |
 | **T3** · 3B aralıklı kumaş + dolgu | T2 + 3B aralıklı (spacer) kumaş (10 mm) | ≈ 0,87 m²K/W |
 
-Toplam ısıl direnç üç mekanizmadan hesaplanır: kumaş katmanlarında **iletim** (d/k), yüzeylerde ve astar arkasındaki 2 mm hava boşluğunda **taşınım**, aynı boşlukta **ışınım**. Alüminize astarın düşük yayıcılığı (ε ≈ 0,05) ışınım katsayısını 4,3'ten 0,26 W/m²K'ye düşürür; astar katmanının direnci bu sayede 0,061'den 0,082 m²K/W'ye çıkar (`yansitici_astar_R()`).
+Toplam ısıl direnç R = Rs + Σ(d/k) + R_astar üç mekanizmadan hesaplanır (Rs: ISO 6946 iç ve dış yüzey dirençleri, 0,13 + 0,04 = 0,17 m²K/W; k: dış kumaş 0,05, keçe ve elyaf 0,04, spacer kumaş 0,045 W/mK): kumaş katmanlarında **iletim** (d/k), yüzeylerde ve astar arkasındaki 2 mm hava boşluğunda **taşınım**, aynı boşlukta **ışınım**. Alüminize astarın düşük yayıcılığı (ε ≈ 0,05) ışınım katsayısını 4,3'ten 0,26 W/m²K'ye düşürür; astar katmanının direnci bu sayede 0,061'den 0,082 m²K/W'ye çıkar (`yansitici_astar_R()`).
 
 Kumaş, yoğurt ve PCM parametreleri literatür aralıklarından seçilmiş **varsayımlardır** (aralıkların etkisi `duyarlilik.py` ile ölçülür); `termal_model.py` dosyasının başındaki sabitlerden değiştirilebilir.
 
@@ -290,7 +293,63 @@ ESP8266 ve DS18B20 veri sayfası akımlarıyla, dakikada bir ölçüm, 2000 mAh 
 
 ### Panel gecikmesi (`gecikme_testi.py`)
 
-Örnek kayıt dakika dakika panele gönderildi (60 istek, her seferinde kaydın tamamı baştan işlendi). Ortalama yanıt **31 ms**, en kötü **40 ms**; uyarıyı tetikleyen kayıt geldiğinde uyarı aynı yanıtta üretildi. Hedef (≤ 5 sn) sağlanıyor.
+Örnek kayıt dakika dakika panele gönderildi (60 istek, her seferinde kaydın tamamı baştan işlendi). Ortalama yanıt **39 ms**, en kötü **55 ms**; uyarıyı tetikleyen kayıt geldiğinde uyarı aynı yanıtta üretildi. Hedef (≤ 5 sn) sağlanıyor.
+
+### Kurye için karar desteği (`karar_destegi.py`, panelde)
+
+**Kalan güvenli süre.** Kuryeye sıcaklık yerine eşiğe kalan süre gösterilir:
+
+    t_kalan = [m_PCM·L·(1−f) + m_ü·cp·(T_eşik − T_ü)] / [(A/R)·(T_dış − T_iç)]
+
+f, yola çıkıştan beri duvardan giren ısının PCM'in gizli ısısına oranıdır (panelde "PCM erimiş: %…"). T_ü, ürünün şimdiki sıcaklığının kestirimidir (modelin 30 dk önce bu an için yaptığı tahmin). Formül kapak açılmalarını görmediği için panel, bu süre ile tahmin modelinin "30 dk içinde eşik" öngörüsünden çıkan sürenin **küçüğünü** gösterir; gösterge alarmla çelişmez. PCM'li 18 test koşusunda (2036 dakika) gerçek kalan süreye göre ortalama mutlak hata **14,3 dk**, medyan hata -2,0 dk.
+
+**Histerezisli alarm.** Alarm tahmin 6,0 °C'ye ulaşınca açılır, 5,5 °C'nin altına inince kapanır. 27 test koşusunda alarm **43** yerine **18** kez açıldı; eşik çevresindeki aç-kapa titreşimi ortadan kalktı.
+
+**PCM ön soğutma kontrolü.** PCM paketindeki sensör, donmanın gerçekten olduğunu doğrular: aşırı soğumadan sonra donma başlayınca açığa çıkan gizli ısı sıcaklıkta kısa bir **sıçrama** yaratır. "Hazır" (yeşil LED) için hem bu sıçrama görülmeli hem de sıcaklık 15 dk boyunca erime noktasının 2 K altında kalmalı. 3 °C PCM, −8 °C dondurucu simülasyonunda:
+
+| Durum | Donma sıçraması | "Hazır" |
+|---|---|---|
+| Normal donma | 39. dk | 275. dk |
+| Aşırı soğumuş, donmamış sıvı | yok | hiçbir zaman (sadece sıcaklığa bakan kural 50. dk'da yanlışlıkla "hazır" derdi) |
+
+### PCM erime sıcaklığı: 5 °C ve 3 °C (`pcm_erime.py`)
+
+Simülasyon 5 °C PCM ile yapıldı; 3 °C PCM 6 °C eşiğe daha fazla pay bırakır. Her iki PCM de erime noktasının 2 K altında, tamamen donmuş başlar:
+
+| Senaryo (30 °C) | 5 °C PCM | 3 °C PCM | Kazanç |
+|---|---|---|---|
+| T1 · 0.5 kg | 0,7 sa | 1,0 sa | 1,35× |
+| T1 · 1 kg | 2,1 sa | 2,5 sa | 1,15× |
+| T2 · 0.5 kg | 1,2 sa | 1,6 sa | 1,39× |
+| T2 · 1 kg | 3,3 sa | 3,7 sa | 1,12× |
+| T3 · 0.5 kg | 1,4 sa | 2,8 sa | 1,99× |
+| T3 · 1 kg | 5,0 sa | 5,0 sa | 1,00× |
+
+3 °C PCM'in kazancı **az PCM'de belirgin** (0,5 kg: 1,28–2,15 kat), 1 kg'da küçüktür (0,98–1,31 kat). 3 °C PCM ürünü en çok 3,35 °C'ye soğutur; donma riski yoktur.
+
+### Bağımsız el hesabı (`el_hesabi.py`)
+
+Simülasyon, tek satırlık enerji dengesiyle kontrol edildi (kapak açılması ve ısıl atalet ihmal; R simülasyondakiyle aynı katman hesabından, ISO 6946 yüzey dirençleriyle):
+
+| | 1 kg PCM | 0,5 kg PCM |
+|---|---|---|
+| El hesabı / simülasyon oranı (9 senaryo) | 0,98–1,26 | 1,70–2,14 |
+
+1 kg PCM'de iki yöntem uyumlu. 0,5 kg'da simülasyon el hesabının yaklaşık yarısını veriyor: az PCM'de iç hava, 5 °C PCM'in bıraktığı 1 K payı hızla aşıyor ve kapak açılmaları baskın hâle geliyor. Bu bulgu 3 °C PCM önerisini destekliyor.
+
+**Güneş etkisi ve 4 saatlik PCM ihtiyacı** (30 °C, 3 °C PCM; güneş, dış yüzeye ΔT = 0,4·α·800/20 eklenerek):
+
+| Dış yüzey | α | Ek ΔT | T2 | T3 |
+|---|---|---|---|---|
+| Koyu (siyah PU) | 0,90 | +14,4 K | 1,81 kg | 1,33 kg |
+| Açık gri kumaş | 0,50 | +8,0 K | 1,52 kg | 1,11 kg |
+| Alüminize | 0,25 | +4,0 K | 1,34 kg | 0,97 kg |
+
+Alüminize dış yüzeyle T2 ve T3 için PCM ihtiyacı 1,5 kg sınırının altında. Absorptivite değerleri tipik değerlerdir, varsayımdır.
+
+### Hedef donanım güç bütçesi (`guc_butcesi.py`)
+
+XIAO nRF52840 + 3 × TMP117 + SHT31, dakikada bir ölçüm, BLE: ortalama **28,1 µA** (hedef ≤ 110 µA). 1000 mAh pille teorik ömür ≈ 4,1 yıl. BLE reklam akımı tahminidir; Nordic güç profili aracıyla doğrulanmalıdır.
 
 ## Sunumdaki hedefler ve sonuçlar
 
@@ -301,7 +360,9 @@ ESP8266 ve DS18B20 veri sayfası akımlarıyla, dakikada bir ölçüm, 2000 mAh 
 | Ayrık testte 30 dk ileri tahmin MAE ≤ 0,5 °C | **0,15 °C** ✓ | `tahmin.py` |
 | Sapma düzeltmesi tahmin hatasını en az %40 azaltmalı | **%40** (0,94 → 0,56 °C) ✓ | `tahmin.py` |
 | %15 paket kaybında hata artışı ≤ 0,1 °C, kestirilenlerin %100'ü işaretli | artış **0,002 °C**, işaretli **%100** ✓ | `tahmin.py` |
-| Yeni kayıttan sonra ≤ 5 sn içinde eşik uyarısı | en kötü **0,040 sn** ✓ | `gecikme_testi.py` |
+| Yeni kayıttan sonra ≤ 5 sn içinde eşik uyarısı | en kötü **0,055 sn** ✓ | `gecikme_testi.py` |
+| 30 °C, güneşte, 4 sa: ürün ≤ 6 °C, PCM ≤ 1,5 kg | alüminize yüzeyle T2 **1,34 kg**, T3 **0,97 kg** ✓ (el hesabı) | `el_hesabi.py` |
+| Hedef donanımda ortalama akım ≤ 110 µA | **28,1 µA** ✓ (veri sayfası hesabı, ölçülmedi) | `guc_butcesi.py` |
 
 Kalite göstergesi olarak her senaryoda ürünün **6 °C üstünde geçirdiği süre** ve **derece-saat** (°C·sa) de hesaplanır (`senaryo_sonuclari.csv`, `esik_ustu_h` ve `derece_saat` sütunları). Örneğin 30 °C'de T3 + 1 kg PCM ile ürün 8 saatin 3,0 saatini eşik üstünde geçirirken PCM'siz T1'de bu süre 7,7 saattir.
 

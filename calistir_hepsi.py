@@ -4,7 +4,8 @@
 
 Sıra: 27 senaryo -> tahmin modelleri (3 model + eksik veri modeli) -> grafikler ->
 deneysel doğrulama -> ek analizler (ön koşullandırma, duyarlılık, sensör konumu,
-güç bütçesi, panel gecikme testi).
+güç bütçesi, panel gecikme testi, PCM erime sıcaklığı,
+karar desteği, bağımsız el hesabı).
 """
 import runpy, sys, time
 
@@ -18,6 +19,9 @@ ADIMLAR = [
     ("sensor_konumu.py", "Çanta içi kritik sensör konumu"),
     ("guc_butcesi.py", "ESP8266 + DS18B20 güç tüketimi ve batarya ömrü"),
     ("gecikme_testi.py", "Panelin yeni kayıttan sonra uyarı üretme süresi"),
+    ("pcm_erime.py", "PCM erime sıcaklığı: 5 °C ile 3 °C karşılaştırması"),
+    ("karar_destegi.py", "Kalan güvenli süre, histerezisli alarm, ön soğutma kontrolü"),
+    ("el_hesabi.py", "Bağımsız el hesabı, güneş etkisi ve U değerleri"),
 ]
 
 for dosya, aciklama in ADIMLAR:
