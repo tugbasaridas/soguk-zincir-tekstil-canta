@@ -15,8 +15,8 @@ Yoğurt taşımacılığı için tasarlanan, faz değiştiren malzeme (PCM) içe
 | **Deneysel doğrulama** | Model, PCM’li yalıtımlı kutu için yayımlanmış **açık deney verisiyle** karşılaştırılır (10 koşul) |
 | **Sensör modeli** | DS18B20 benzeri sensör: gürültü, 0,0625 °C çözünürlük, ofset + sapma, patlamalı paket kaybı |
 | **Veri iyileştirme** | Regresyonla kalibrasyon (ofset düzeltme), eksik verinin kestirimi ve **“tahmini” olarak işaretlenmesi** |
-| **Tahmin** | 30 dk ileri ürün sıcaklığı; **3 model** karşılaştırılır: doğrusal regresyon, rastgele orman, gradyan artırma. Eğitim ve test koşuları birbirinden ayrıdır |
-| **Web paneli** | FastAPI + Chart.js: canlı izleme, eşik uyarısı, olay kaydı, tasarım karşılaştırma, sensör sağlığı, model seçimi, **CSV ile kayıt yükleme** |
+| **Tahmin** | 30 dk ileri ürün sıcaklığı; **3 model** karşılaştırılır: Ridge (doğrusal regresyon), rastgele orman, gradyan artırma. Eğitim ve test koşuları birbirinden ayrıdır |
+| **Web paneli** | FastAPI + Chart.js (yedek: Streamlit): canlı izleme, eşik uyarısı, olay kaydı, tasarım karşılaştırma, sensör sağlığı, model seçimi, **CSV ile kayıt yükleme** |
 
 Fiziksel donanım kullanılmaz; sensör ve veri akışı yazılımda modellenir.
 
@@ -50,6 +50,10 @@ python calistir_hepsi.py
 # 2) Web panelini aç
 python -m uvicorn panel.app:app --port 8000
 # Tarayıcı: http://localhost:8000
+
+# Yedek panel (Streamlit), ana panel açılamazsa:
+python -m streamlit run panel/streamlit_app.py
+# Tarayıcı: http://localhost:8501
 ```
 
 Panel ilk açılışta, `cikti/` içinde eğitilmiş model yoksa varsayılan modeli (gradyan artırma) kendisi eğitir; diğer modeller panelde ilk seçildiklerinde eğitilir.
@@ -91,12 +95,13 @@ http://localhost:8000/?tab=canli&kayit=ornek&t=170
 ├── gecikme_testi.py       # Panelin yeni kayıttan sonra uyarı üretme süresi (≤ 5 sn)
 ├── pcm_erime.py           # PCM erime sıcaklığı: 5 °C ile 3 °C karşılaştırması
 ├── karar_destegi.py       # Kalan güvenli süre, histerezisli alarm, PCM ön soğutma kontrolü
-├── el_hesabi.py           # Bağımsız el hesabı, güneş etkisi, U değerleri
+├── el_hesabi.py           # Bağımsız el hesabı, güneş etkisi, U değerleri, duvar profili ve çiğ noktası
 ├── calistir_hepsi.py      # Hepsini sırayla çalıştırır
 ├── ornek_kayit_uret.py    # CSV yükleme için örnek biçim dosyası üretir
 ├── ornek_kayit_formati.csv
 ├── panel/
 │   ├── app.py             # FastAPI arka uç (REST API)
+│   ├── streamlit_app.py   # Yedek panel (Streamlit): aynı hesaplar, sade arayüz
 │   └── static/            # Arayüz: index.html, app.js, style.css, Chart.js
 ├── veri/                  # Doğrulama veri seti (CC BY 4.0, bkz. veri/README.md)
 ├── docs/img/              # README görselleri
@@ -187,8 +192,8 @@ Modeller **yalnızca temiz veriyle** eğitilir; bozulmalar sadece testte uygulan
 
 | Model | scikit-learn | Ayarlar |
 |---|---|---|
-| Doğrusal regresyon | 0,46 / 1,19 | 1,04 / 2,18 | 0,73 / 1,75 | 0,46 / 1,18 | 1,04 / 2,17 |
-| Rastgele orman | 0,15 / 0,43 | 0,98 / 1,67 | 0,57 / 1,23 | 0,16 / 0,44 | 0,99 / 1,67 |
+| Ridge (doğrusal regresyon) | `Ridge` (`StandardScaler` ile) | `alpha=1.0` |
+| Rastgele orman | `RandomForestRegressor` | `n_estimators=150, min_samples_leaf=5` |
 | Gradyan artırma | `HistGradientBoostingRegressor` | `max_iter=300, learning_rate=0.08` |
 | Naif (karşılaştırma) | — | “30 dk sonraki ürün sıcaklığı = şimdiki iç hava sıcaklığı” |
 
@@ -198,14 +203,14 @@ MAE: ortalama mutlak hata · P95: hataların %95’inin altında kaldığı değ
 
 | Model | Temiz MAE / P95 | Ofset + sapma | Ofset düzeltilmiş | %15 paket kaybı | Sapma + kayıp |
 |---|---|---|---|---|---|
-| Doğrusal regresyon | 0,46 / 1,19 | 1,04 / 2,18 | 0,72 / 1,73 | 0,46 / 1,19 | 1,04 / 2,19 |
-| Rastgele orman | 0,15 / 0,44 | 0,98 / 1,67 | 0,56 / 1,21 | 0,15 / 0,44 | 0,98 / 1,68 |
+| Ridge (doğrusal regresyon) | 0,46 / 1,19 | 1,04 / 2,18 | 0,73 / 1,75 | 0,46 / 1,18 | 1,04 / 2,17 |
+| Rastgele orman | 0,15 / 0,43 | 0,98 / 1,67 | 0,57 / 1,23 | 0,16 / 0,44 | 0,99 / 1,67 |
 | **Gradyan artırma** | **0,15 / 0,40** | **0,94 / 1,60** | **0,56 / 1,19** | **0,15 / 0,40** | **0,95 / 1,61** |
 | Naif | 1,55 | 2,63 | 2,16 | 1,55 | 2,63 |
 
 **Yorum**
 - **Gradyan artırma** her durumda en iyi; panelde varsayılan model odur. Rastgele orman çok yakın ama dosyası çok daha büyük (~165 MB) ve eğitimi daha yavaş.
-- **Doğrusal regresyon** temiz veride 3 kat fazla hata yapıyor: PCM eridikçe oluşan sıcaklık platosu ve PCM bitince başlayan hızlı yükseliş doğrusal değil.
+- **Ridge (doğrusal regresyon)** temiz veride 3 kat fazla hata yapıyor: PCM eridikçe oluşan sıcaklık platosu ve PCM bitince başlayan hızlı yükseliş doğrusal değil.
 - **Sensör sapması** üç modeli de bozuyor (0,15 → 0,94 °C). Sorun modelde değil veride; regresyon kalibrasyonu hatayı %40 azaltıyor (0,94 → 0,56 °C), saatlik kayma ise kalıyor. Kalibrasyon bu yüzden elektrik-elektronik iş paketinin kritik adımı.
 - **%15 paket kaybı**, eksik veriler ML ile kestirildiğinde tahmin hatasını neredeyse hiç artırmıyor (0,15 → 0,15 °C).
 - Panelde, ofsetli sensör uyarıyı çok erken veriyor (örnek senaryoda 1:33 yerine 2:39’da gelmesi gereken uyarı). Bu “erken uyarı” iyi görünse de **yanlış alarm** demektir.
@@ -347,6 +352,19 @@ Simülasyon, tek satırlık enerji dengesiyle kontrol edildi (kapak açılması 
 
 Alüminize dış yüzeyle T2 ve T3 için PCM ihtiyacı 1,5 kg sınırının altında. Absorptivite değerleri tipik değerlerdir, varsayımdır.
 
+**Buhar kesicinin yeri: T2 duvarında sıcaklık profili** (dış 30 °C ve %60 bağıl nem, iç 3 °C; ISO 6946: dışta Rse = 0,04, içte Rsi = 0,13 m²K/W; ısı akısı 41,8 W/m²):
+
+| Konum (dıştan) | Sıcaklık |
+|---|---|
+| Dış kumaş yüzeyi | 28,3 °C |
+| Kumaş arkası, 1 mm | 27,5 °C |
+| Çiğ noktası düzlemi, ≈ 6,9 mm | 21,4 °C |
+| Vatka iç yüzü, 16 mm | 11,8 °C |
+
+Çiğ noktası Magnus bağıntısıyla (17,62 ve 243,12 °C) 21,4 °C bulunur. Buhar kesici iç astarda olsaydı nem vatkaya girip dış yüzeyden yaklaşık 6,9 mm içeride yoğuşur, ıslanan elyafın yalıtımı azalırdı. Bu nedenle PU kaplama (buhar kesici) dış katmandadır.
+
+**ATP sınırlarıyla kıyas:** çanta U değerleri T1 2,52 · T2 1,55 · T3 1,15 W/m²K; bu, soğutmalı araçlar için tanımlı ATP IN sınırının (0,70 W/m²K) 3,6 · 2,2 · 1,6 katıdır. Çanta yalıtımı tek başına araç sınıfına yaklaşamaz; koruma süresini asıl olarak PCM sağlar. (ATP araç kasaları içindir; kıyas yalnızca mertebe gösterir.)
+
 ### Hedef donanım güç bütçesi (`guc_butcesi.py`)
 
 XIAO nRF52840 + 3 × TMP117 + SHT31, dakikada bir ölçüm, BLE: ortalama **28,1 µA** (hedef ≤ 110 µA). 1000 mAh pille teorik ömür ≈ 4,1 yıl. BLE reklam akımı tahminidir; Nordic güç profili aracıyla doğrulanmalıdır.
@@ -356,7 +374,7 @@ XIAO nRF52840 + 3 × TMP117 + SHT31, dakikada bir ölçüm, BLE: ortalama **28,1
 | Genel hedef (sunum) | Sonuç | Kaynak |
 |---|---|---|
 | Termal model açık deney verisinde RMSE ≤ 1,5 °C | **1,14 °C** ✓ | `dogrulama.py` |
-| En iyi PCM'li tasarım, PCM'siz tasarıma göre koruma süresini en az 3 kat artırmalı | aynı tasarımda en az **5,0 kat** (T3, 30 °C: 0,6 → 5,0 sa) ✓ | `senaryolar.py` |
+| En iyi PCM'li tasarım, PCM'siz tasarıma göre koruma süresini en az 3 kat artırmalı | aynı tasarım ve ortamda 1 kg PCM ile **5,0–8,4 kat** ✓ (0,1 saate yuvarlanmış tablo sürelerinden) | `senaryolar.py` → `cikti/senaryo_ozet.json` |
 | Ayrık testte 30 dk ileri tahmin MAE ≤ 0,5 °C | **0,15 °C** ✓ | `tahmin.py` |
 | Sapma düzeltmesi tahmin hatasını en az %40 azaltmalı | **%40** (0,94 → 0,56 °C) ✓ | `tahmin.py` |
 | %15 paket kaybında hata artışı ≤ 0,1 °C, kestirilenlerin %100'ü işaretli | artış **0,002 °C**, işaretli **%100** ✓ | `tahmin.py` |
@@ -403,19 +421,37 @@ Etkileşimli API belgesi: `http://localhost:8000/docs`
 
 ## Kaynaklar
 
-1. Rattanakaran vd., *Horticulturae*, 7(10), 392, 2021.
-2. Huang ve Piontek, *Applied Sciences*, 7(12), 1288, 2017.
-3. Aguiar, Gaspar ve da Silva, *Energies*, 16(13), 5191, 2023.
-4. Mondal, *Applied Thermal Engineering*, 28(11–12), 1536–1550, 2008.
-5. Leungtongkum, Laguerre ve Flick, *Software Impacts*, 17, 100538, 2023.
-6. Loisel vd., *Journal of Food Engineering*, 335, 111156, 2022.
-7. Koritsoglou vd., *Sensors*, 20(21), 6389, 2020.
-8. Ayanoglu ve Uysal, *Sensors*, 23(9), 4303, 2023.
-9. Ramírez-Faz vd., *Sensors*, 20(3), 846, 2020.
-10. Zhi vd., *CyTA – Journal of Food*, 16(1), 42–49, 2018.
-11. FAO, “Food loss and food waste,” Policy Support and Governance Gateway.
-12. Leungtongkum vd., *Data in Brief*, 2024, doi:10.1016/j.dib.2023.109934 · veri: doi:10.17632/sz5dgkz7k8.1
-13. Leungtongkum vd., *Data in Brief*, 2022, doi:10.1016/j.dib.2022.108696
+Numaralar sunumdaki kaynakçayla aynıdır.
+
+1. J. Rattanakaran vd., “Performance of thermal insulation covering materials to reduce postharvest losses in okra,” *Horticulturae*, 7(10), 392, 2021.
+2. L. Huang ve U. Piontek, “Improving performance of cold-chain insulated container with phase change material: An experimental investigation,” *Appl. Sci.*, 7(12), 1288, 2017.
+3. M. Aguiar, P. D. Gaspar ve P. D. da Silva, “Thermal management of short-range distribution of perishable food products using phase change materials in packaging: Real-time field data acquisition,” *Energies*, 16(13), 5191, 2023.
+4. S. Mondal, “Phase change materials for smart textiles – An overview,” *Appl. Therm. Eng.*, 28(11–12), 1536–1550, 2008.
+5. T. Leungtongkum, O. Laguerre ve D. Flick, “The code of simplified heat transfer model for temperature prediction in an insulated box equipped with phase change material,” *Softw. Impacts*, 17, 100538, 2023.
+6. J. Loisel vd., “Machine learning for temperature prediction in food pallet along a cold chain: Comparison between synthetic and experimental training dataset,” *J. Food Eng.*, 335, 111156, 2022.
+7. K. Koritsoglou vd., “Improving the accuracy of low-cost sensor measurements for freezer automation,” *Sensors*, 20(21), 6389, 2020.
+8. M. B. Ayanoglu ve I. Uysal, “ML approach to improve the costs and reliability of a wireless sensor network,” *Sensors*, 23(9), 4303, 2023.
+9. J. Ramírez-Faz vd., “Monitoring of temperature in retail refrigerated cabinets applying IoT over open-source hardware and software,” *Sensors*, 20(3), 846, 2020.
+10. N.-N. Zhi vd., “Development of a dynamic prediction model for shelf-life evaluation of yogurt by using physicochemical, microbiological and sensory parameters,” *CyTA – J. Food*, 16(1), 42–49, 2018.
+11. S. Mercier, S. Villeneuve, M. Mondor ve I. Uysal, “Time–temperature management along the food cold chain: A review of recent developments,” *Compr. Rev. Food Sci. Food Saf.*, 16(4), 647–667, 2017.
+12. N. Ndraha, W.-C. Sung ve H.-I. Hsiao, “Evaluation of the cold chain management options to preserve the shelf life of frozen shrimps: A case study in the home delivery services in Taiwan,” *J. Food Eng.*, 242, 21–30, 2019.
+13. T. Yang vd., “Theoretical and experimental studies on thermal properties of polyester nonwoven fibrous material,” *Materials*, 13(12), 2882, 2020.
+14. J.-J. Meng, J. Qian, S. W. Jung ve S. J. Lee, “Practicability of TTI application to yogurt quality prediction in plausible scenarios of a distribution system with temperature variations,” *Food Sci. Biotechnol.*, 27(5), 1333–1342, 2018.
+15. E. Oró, A. de Gracia, A. Castell, M. M. Farid ve L. F. Cabeza, “Review on phase change materials (PCMs) for cold thermal energy storage applications,” *Appl. Energy*, 99, 513–533, 2012.
+
+**Standart, veri, mevzuat ve teknik kaynaklar**
+
+- S1. UNECE, Agreement on the International Carriage of Perishable Foodstuffs (ATP), ECE/TRANS/347, 2024 sürümü.
+- S2. FAO, “Food loss and food waste,” Policy Support and Governance Gateway.
+- S3. UNEP, *Food Waste Index Report 2024*, 2024.
+- S4. T. Leungtongkum vd., deney veri seti, *Data in Brief*, 2022, doi:10.1016/j.dib.2022.108696.
+- S5. T. Leungtongkum vd., deney veri seti, *Data in Brief*, 2024, doi:10.1016/j.dib.2023.109934 · veri: doi:10.17632/sz5dgkz7k8.1
+- S6. Türk Gıda Kodeksi Gıda ile Temas Eden Madde ve Malzemelere Dair Yönetmelik, Resmî Gazete 30382, 2018.
+- S7. 6698 sayılı Kişisel Verilerin Korunması Kanunu, Resmî Gazete 29677, 2016.
+- S8. Türk Gıda Kodeksi Fermente Süt Ürünleri Tebliği (2022/44), Resmî Gazete 32029, 2022.
+- S9. GCCA/WFLO, *Commodity Storage Manual: Yogurt and Yogurt Products*, 2018; piyasadaki yoğurt ürün etiketleri.
+- S10. TI TMP117, Nordic nRF52840, Sensirion SHT3x-DIS veri sayfaları; Seeed Studio XIAO nRF52840 belgeleri.
+- S11. Battery University, “BU-410: Charging at high and low temperatures.”
 
 ## Ekip
 

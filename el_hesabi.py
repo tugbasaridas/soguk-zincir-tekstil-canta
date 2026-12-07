@@ -4,6 +4,7 @@ Sunumdaki karşılığı:
   - "Simülasyon ve El Hesabı Aynı Sonuca Varmaktadır"
   - "Güneşin etkisi (30 °C, 4 sa, 3 °C PCM ihtiyacı)" ve H3 hedefi
   - "Kalan güvenli süre" örnek hesabı, ATP U değeri kıyası
+  - "Buhar Kesici Dışta Olmalı": T2 duvar sıcaklık profili ve çiğ noktası
 
 El hesabı tek bir enerji dengesidir; kapak açılmaları ve ısıl atalet ihmal edilir:
     t = [m_PCM·L + m_ü·cp·(T_eşik - T_0)] / [(A/R)·(T_dış - T_iç)]
@@ -14,15 +15,48 @@ Güneş: dış yüzeyin ortam sıcaklığına eklenen eşdeğer sıcaklık fark�
     ΔT_güneş = s · α · I / h_dış;  I = 800 W/m², h_dış = 20 W/m²K, s = 0,4 (güneş gören pay)
 α (güneş soğurganlığı): koyu 0,90, açık gri 0,50, alüminize 0,25 (tipik değerler, varsayım).
 
+Duvar sıcaklık profili ve çiğ noktası (sunum: "Buhar Kesici Dışta Olmalı"):
+T2 duvarında ısı akısı sabittir; her katmandaki sıcaklık düşüşü q·R_katman'dır.
+Yüzey dirençleri ISO 6946: dışta Rse = 0,04, içte Rsi = 0,13 m²K/W.
+Çiğ noktası Magnus bağıntısıyla (WMO sabitleri 17,62 ve 243,12 °C) hesaplanır.
+
     python el_hesabi.py
 """
-import csv, json, os
+import csv, json, math, os
 from termal_model import TASARIMLAR, ALAN, PCM_L, URUN_KG, URUN_CP, ESIK, PCM_TM
 
 TAS = {t.kisa: t for t in TASARIMLAR}
 I_GUNES, H_DIS, PAY = 800.0, 20.0, 0.4
 YUZEYLER = (("Koyu (siyah PU)", 0.90), ("Açık gri kumaş", 0.50), ("Alüminize", 0.25))
 ATP_IN, ATP_IR = 0.70, 0.40
+RSE, RSI = 0.04, 0.13          # ISO 6946 dış ve iç yüzey dirençleri, m²K/W
+
+
+def cig_noktasi(T, rh):
+    """Magnus bağıntısı: T (°C) ve bağıl nem (0-1) -> çiğ noktası (°C)."""
+    g = math.log(rh) + 17.62 * T / (243.12 + T)
+    return 243.12 * g / (17.62 - g)
+
+
+def duvar_profili(tas, T_dis=30.0, rh=0.60, T_ic=3.0):
+    """Duvar boyunca sıcaklık profili ve çiğ noktası düzleminin dış yüzeyden derinliği (mm)."""
+    q = (T_dis - T_ic) / tas.R_toplam                 # W/m²
+    Td = cig_noktasi(T_dis, rh)
+    T, x = T_dis - q * RSE, 0.0                       # dış kumaş yüzeyi
+    noktalar = [dict(konum="Dış kumaş yüzeyi", derinlik_mm=0.0, T=round(T, 1))]
+    cig_mm = None
+    for ad, d, k in tas.katmanlar:
+        R = k if d is None else d / k
+        T_son = T - q * R
+        if cig_mm is None and d is not None and T >= Td > T_son:
+            cig_mm = x + (T - Td) / (q * R) * d * 1000
+        x += 0.0 if d is None else d * 1000
+        T = T_son
+        if d is not None:
+            noktalar.append(dict(konum=f"{ad} iç yüzü", derinlik_mm=round(x, 1), T=round(T, 1)))
+    return dict(tasarim=tas.kisa, T_dis=T_dis, bagil_nem=rh, T_ic=T_ic, isi_akisi_W_m2=round(q, 1),
+                cig_noktasi=round(Td, 1), cig_duzlemi_mm=None if cig_mm is None else round(cig_mm, 1),
+                noktalar=noktalar)
 
 
 def esik_suresi_el(tas, pcm_kg, T_dis, T_ic=PCM_TM, T0=4.0):
@@ -67,6 +101,6 @@ if __name__ == "__main__":
                  gunes_4sa_30C=gunes,
                  kalan_sure_ornek=dict(tasarim="T2", ortam=30, yuzey="Alüminize", pcm_kg=1.0, erimis=0.40,
                                        urun=4.5, isi_W=round(q, 1), kalan_dk=round(kalan)),
-                 U_degerleri=U)
+                 U_degerleri=U, duvar_profili_T2=duvar_profili(TAS["T2"]))
     json.dump(sonuc, open("cikti/el_hesabi.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(json.dumps(sonuc, ensure_ascii=False, indent=1))

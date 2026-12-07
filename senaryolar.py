@@ -37,3 +37,10 @@ if __name__ == "__main__":
         print(tas.kisa, "R=%.3f UA=%.3f" % (tas.R_toplam, tas.UA))
     for r in sonuc:
         print(r)
+    # PCM etkisi (sunum H2): aynı tasarım ve ortamda 1 kg PCM'li süre / PCM'siz süre,
+    # sunumdaki tabloyla aynı olsun diye 0,1 saate yuvarlanmış sürelerle hesaplanır.
+    sure = {(r["tasarim"], r["pcm_kg"], r["ortam"]): round(r["esik_suresi_h"], 1) for r in sonuc}
+    kat = [sure[(k, 1.0, a)] / sure[(k, 0.0, a)] for k in ("T1", "T2", "T3") for a in ORTAM_LIST]
+    ozet = dict(pcm_etkisi_kat=[round(min(kat), 1), round(max(kat), 1)])
+    json.dump(ozet, open("cikti/senaryo_ozet.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print("1 kg PCM etkisi (kat):", ozet["pcm_etkisi_kat"])
